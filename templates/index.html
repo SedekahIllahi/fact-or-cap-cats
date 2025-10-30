@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fact or Cap: Cat Edition 🐱</title>
+    <style>
+        /* A simple, cute font */
+        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap');
+
+        body {
+            font-family: 'Poppins', sans-serif;
+            background-color: #fdf2e9; /* Light peachy background */
+            color: #4a4a4a;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 1rem;
+            box-sizing: border-box;
+        }
+
+        .container {
+            background: #ffffff;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.07);
+            padding: 2rem;
+            width: 100%;
+            max-width: 500px;
+            text-align: center;
+        }
+
+        h1 {
+            color: #333;
+            margin-top: 0;
+            margin-bottom: 0.5rem;
+        }
+        
+        h1 span {
+            color: #e67e22; /* Playful orange */
+        }
+
+        .fact-card {
+            background: #fff9f0;
+            border-left: 5px solid #e67e22;
+            padding: 1.5rem;
+            border-radius: 8px;
+            margin: 2rem 0;
+            min-height: 100px; /* So it doesn't jump around */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background-color 0.3s ease;
+        }
+
+        #fact-text {
+            font-size: 1.1rem;
+            line-height: 1.6;
+            margin: 0;
+        }
+
+        .button-container {
+            display: flex;
+            gap: 1rem;
+            justify-content: center;
+            margin-top: 1.5rem;
+        }
+
+        button {
+            font-family: 'Poppins', sans-serif;
+            font-size: 1.2rem;
+            font-weight: 600;
+            padding: 0.75rem 1.5rem;
+            border: none;
+            border-radius: 50px; /* Cute rounded buttons */
+            cursor: pointer;
+            transition: all 0.3s ease;
+            width: 120px;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        #fact-btn {
+            background-color: #2ecc71; /* Green */
+            color: white;
+        }
+
+        #fact-btn:hover:not(:disabled) {
+            background-color: #27ae60;
+            transform: translateY(-2px);
+        }
+
+        #cap-btn {
+            background-color: #e74c3c; /* Red */
+            color: white;
+        }
+
+        #cap-btn:hover:not(:disabled) {
+            background-color: #c0392b;
+            transform: translateY(-2px);
+        }
+
+        #result-text {
+            font-size: 1.3rem;
+            font-weight: 700;
+            margin-top: 1.5rem;
+            min-height: 2rem; /* Reserve space so layout doesn't jump */
+        }
+
+        /* Classes to be added by JS */
+        .correct {
+            color: #2ecc71;
+        }
+        
+        .wrong {
+            color: #e74c3c;
+        }
+
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>Fact or Cap: <span>Cat Edition</span> 🐾</h1>
+        
+        <div class="fact-card">
+            <p id="fact-text">Loading a new cat fact...</p>
+        </div>
+        
+        <div id="result-text"></div>
+
+        <div class="button-container">
+            <button id="fact-btn">Fact</button>
+            <button id="cap-btn">Cap</button>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // Get all the DOM elements we need
+            const factTextEl = document.getElementById('fact-text');
+            const resultTextEl = document.getElementById('result-text');
+            const factBtn = document.getElementById('fact-btn');
+            const capBtn = document.getElementById('cap-btn');
+
+            // --- State ---
+            let currentFactData = null; // Will store { fact: "...", isReal: true/false }
+            let isChecking = false;     // Prevents user from clicking multiple times
+
+            /**
+             * Fetches a new fact from our /fact endpoint and updates the UI.
+             */
+            const loadNewFact = async () => {
+                isChecking = false;
+                factTextEl.innerText = 'Loading a new cat fact... 🐾';
+                resultTextEl.innerText = '';
+                resultTextEl.className = ''; // Clear .correct or .wrong
+                
+                // Re-enable buttons
+                factBtn.disabled = false;
+                capBtn.disabled = false;
+
+                try {
+                    const response = await fetch('/fact');
+                    if (!response.ok) {
+                        throw new Error('Network response was not ok');
+                    }
+                    currentFactData = await response.json();
+                    factTextEl.innerText = currentFactData.fact;
+                } catch (error) {
+                    console.error('Failed to fetch fact:', error);
+                    factTextEl.innerText = 'Oops! Could not fetch a fact. Please refresh.';
+                }
+            };
+
+            /**
+             * Checks the user's guess against the correct answer.
+             * @param {boolean} userGuess - true for "Fact", false for "Cap"
+             */
+            const checkAnswer = (userGuess) => {
+                // Do nothing if we're already checking or if the fact hasn't loaded
+                if (isChecking || !currentFactData) return;
+
+                isChecking = true;
+                
+                // Disable buttons to prevent spam
+                factBtn.disabled = true;
+                capBtn.disabled = true;
+
+                const wasCorrect = (userGuess === currentFactData.isReal);
+                const correctAnswer = currentFactData.isReal ? 'Fact' : 'Cap';
+
+                if (wasCorrect) {
+                    resultTextEl.innerText = 'Correct! ✅';
+                    resultTextEl.className = 'correct';
+                } else {
+                    resultTextEl.innerText = `Wrong! ❌ The answer was: ${correctAnswer}`;
+                    resultTextEl.className = 'wrong';
+                }
+
+                // Automatically load the next fact after a short delay
+                setTimeout(loadNewFact, 2500); // 2.5-second delay
+            };
+
+            // --- Event Listeners ---
+            factBtn.addEventListener('click', () => checkAnswer(true));
+            capBtn.addEventListener('click', () => checkAnswer(false));
+
+            // Load the very first fact when the page opens
+            loadNewFact();
+        });
+    </script>
+
+</body>
+</html>
